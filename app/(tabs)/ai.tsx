@@ -4,8 +4,11 @@ import { BlurView } from 'expo-blur';
 import { SPATIAL_THEME } from '@/src/theme/tokens';
 import * as Haptics from 'expo-haptics';
 import { Pressable } from 'react-native';
+import { useRouter } from 'expo-router';
 
 export default function AIBrainScreen() {
+  const router = useRouter();
+
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -29,7 +32,10 @@ export default function AIBrainScreen() {
           <View style={styles.captureContainer}>
              <Pressable 
                 style={({pressed}) => [styles.captureBtn, pressed && styles.captureBtnPressed]}
-                onPress={() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)}
+                onPress={() => {
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  router.push('/scanner');
+                }}
              >
                 <Text style={styles.captureBtnText}>SCAN RECEIPT / QR</Text>
              </Pressable>

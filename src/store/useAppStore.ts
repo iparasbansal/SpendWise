@@ -1,26 +1,6 @@
 import { create } from 'zustand';
-import { MMKV } from 'react-native-mmkv';
-import { persist, StateStorage, createJSONStorage } from 'zustand/middleware';
 
-export const storage = new MMKV({
-  id: 'spendwise-storage',
-  encryptionKey: 'spatial-luxury-encryption'
-});
-
-const zustandStorage: StateStorage = {
-  setItem: (name, value) => {
-    return storage.set(name, value);
-  },
-  getItem: (name) => {
-    const value = storage.getString(name);
-    return value ?? null;
-  },
-  removeItem: (name) => {
-    return storage.delete(name);
-  },
-};
-
-interface Transaction {
+export interface Transaction {
   id: string;
   amount: number;
   category: string;
@@ -32,27 +12,30 @@ interface AppState {
   balance: number;
   budgetCap: number;
   transactions: Transaction[];
+  setTransactions: (transactions: Transaction[]) => void;
   addTransaction: (tx: Transaction) => void;
-  removeTransaction: (id: string) => void;
+  removeTransaction: (id: string, amount: number) => void;
 }
 
 export const useAppStore = create<AppState>()(
-  persist(
-    (set) => ({
+  (set) => ({
       balance: 145000,
       budgetCap: 150000,
       transactions: [],
-      addTransaction: (tx) => set((state) => ({ 
-        transactions: [tx, ...state.transactions],
-        balance: state.balance + tx.amount,
-      })),
-      removeTransaction: (id) => set((state) => ({
-        transactions: state.transactions.filter((t) => t.id !== id),
-      })),
-    }),
-    {
-      name: 'spendwise-storage',
-      storage: createJSONStorage(() => zustandStorage),
-    }
-  )
+      setTransactions: (transactions) => set({ transactions }),
+      addTransaction: (tx) => {
+        set((state) => ({ 
+          transactions: [tx, ...state.transactions],
+          balance: state.balance + tx.amount,
+        }));
+        import('../db/sqlite').then(db => db.insertTransactionDb(tx).catch(console.error));
+      },
+      removeTransaction: (id, amount) => {
+        set((state) => ({
+          transactions: state.transactions.filter((t) => t.id !== id),
+          balance: state.balance - amount,
+        }));
+        import('../db/sqlite').then(db => db.deleteTransactionDb(id).catch(console.error));
+      },
+  })
 );

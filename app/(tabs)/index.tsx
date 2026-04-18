@@ -2,8 +2,11 @@ import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useAppStore } from '@/src/store/useAppStore';
 import { HealthRing } from '@/src/components/ui/HealthRing';
-import Animated, { useSharedValue, useAnimatedProps, withTiming, Easing, useAnimatedText } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedProps, withTiming, Easing } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
+import { TextInput } from 'react-native';
+const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
+
 import { SPATIAL_THEME } from '@/src/theme/tokens';
 import * as Haptics from 'expo-haptics';
 
@@ -42,7 +45,7 @@ export default function CommandCenter() {
             <HealthRing spent={balance} budget={budgetCap} />
             <View style={styles.balanceOverlay}>
               <Text style={styles.balanceLabel}>Total Spent</Text>
-              <Animated.TextInput
+              <AnimatedTextInput
                 underlineColorAndroid="transparent"
                 editable={false}
                 value={`₹${balance.toLocaleString()}`}
