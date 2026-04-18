@@ -9,6 +9,9 @@ export interface Transaction {
 }
 
 interface AppState {
+  isAuthenticated: boolean;
+  login: () => void;
+  logout: () => void;
   balance: number;
   budgetCap: number;
   transactions: Transaction[];
@@ -19,6 +22,9 @@ interface AppState {
 
 export const useAppStore = create<AppState>()(
   (set) => ({
+      isAuthenticated: false,
+      login: () => set({ isAuthenticated: true }),
+      logout: () => set({ isAuthenticated: false }),
       balance: 145000,
       budgetCap: 150000,
       transactions: [],
