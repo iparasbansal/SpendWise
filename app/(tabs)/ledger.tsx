@@ -1,207 +1,266 @@
-import React, { useRef } from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, Text, StyleSheet, TextInput, ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { useAppStore } from '@/src/store/useAppStore';
-import { BlurView } from 'expo-blur';
-import { SPATIAL_THEME } from '@/src/theme/tokens';
+import { useAppStore, Transaction } from '@/src/store/useAppStore';
+import { PRO_DARK_THEME } from '@/src/theme/tokens';
 import * as Haptics from 'expo-haptics';
 import { RectButton, Swipeable } from 'react-native-gesture-handler';
-import Animated, { useSharedValue, withRepeat, withSequence, withTiming, useAnimatedStyle, Easing } from 'react-native-reanimated';
-import { useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useTransactions } from '@/src/hooks/useTransactions';
 
+const TRANSACTION_TYPES: Array<'expense' | 'income' | 'cashback'> = ['expense', 'income', 'cashback'];
+
 export default function LedgerScreen() {
-  // Fire TanStack Query explicitly
   useTransactions();
-
   const transactions = useAppStore((state) => state.transactions);
+  const addTransaction = useAppStore((state) => state.addTransaction);
   const removeTransaction = useAppStore((state) => state.removeTransaction);
-  const [isRecording, setIsRecording] = useState(false);
-  
-  const pulse = useSharedValue(1);
+  const activeAccount = useAppStore((state) => state.activeAccount);
+  const setActiveAccount = useAppStore((state) => state.setActiveAccount);
 
-  useEffect(() => {
-    if (isRecording) {
-      pulse.value = withRepeat(
-        withSequence(
-          withTiming(1.3, { duration: 600, easing: Easing.inOut(Easing.ease) }),
-          withTiming(1, { duration: 600, easing: Easing.inOut(Easing.ease) })
-        ),
-        -1,
-        true
-      );
-    } else {
-      pulse.value = withTiming(1, { duration: 300 });
+  const [searchText, setSearchText] = useState('');
+  const [selectedAccount, setSelectedAccount] = useState('All Accounts');
+  const [formTitle, setFormTitle] = useState('');
+  const [formAmount, setFormAmount] = useState('');
+  const [formCategory, setFormCategory] = useState('');
+  const [formAccount, setFormAccount] = useState('Main Wallet');
+  const [formTag, setFormTag] = useState('general');
+  const [formType, setFormType] = useState<'expense' | 'income' | 'cashback'>('expense');
+  const [formSubscription, setFormSubscription] = useState(false);
+  const [formRecurring, setFormRecurring] = useState(false);
+
+  const accountOptions = useMemo(() => {
+    const accounts = Array.from(new Set(transactions.map((tx) => tx.account || 'Main Wallet')));
+    return ['All Accounts', 'Main Wallet', ...accounts.filter((account) => account !== 'Main Wallet')];
+  }, [transactions]);
+
+  const filteredTransactions = useMemo(() => {
+    const lower = searchText.toLowerCase();
+    return transactions.filter((tx) => {
+      const matchesSearch =
+        tx.title.toLowerCase().includes(lower) ||
+        tx.category.toLowerCase().includes(lower) ||
+        (tx.tag?.toLowerCase().includes(lower) ?? false) ||
+        (tx.account?.toLowerCase().includes(lower) ?? false);
+      const matchesAccount = selectedAccount === 'All Accounts' || (tx.account || 'Main Wallet') === selectedAccount;
+      return matchesSearch && matchesAccount;
+    });
+  }, [transactions, searchText, selectedAccount]);
+
+  const handleAddTransaction = () => {
+    const amount = Number(formAmount.replace(/[^0-9.]/g, ''));
+    if (!formTitle || !formCategory || amount <= 0) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
     }
-  }, [isRecording]);
 
-  const animatedMicStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: pulse.value }],
-    shadowOpacity: isRecording ? 0.8 : 0.4,
-  }));
+    addTransaction({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      title: formTitle,
+      amount,
+      category: formCategory,
+      type: formType,
+      account: formAccount,
+      tag: formTag || 'general',
+      isSubscription: formSubscription,
+      isRecurring: formRecurring,
+      date: new Date().toISOString(),
+    });
 
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setFormTitle('');
+    setFormAmount('');
+    setFormCategory('');
+    setFormTag('general');
+    setFormSubscription(false);
+    setFormRecurring(false);
+  };
 
-  const mockData = [
-    { id: '1', title: 'Apple Vision Pro', amount: 350000, category: 'Tech', date: 'Today' },
-    { id: '2', title: 'Uber Black', amount: 2500, category: 'Transport', date: 'Today' },
-    { id: '3', title: 'Zara', amount: 15400, category: 'Shopping', date: 'Yesterday' },
-    ...transactions,
-  ];
-
-  const renderRightActions = (id: string, amount: number, dragX: any) => {
+  const renderRightActions = (id: string) => {
     return (
-      <RectButton 
-        style={styles.deleteAction} 
+      <RectButton
+        style={styles.deleteAction}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          removeTransaction(id, amount);
-        }}>
-        <Text style={styles.actionText}>Delete</Text>
+          removeTransaction(id);
+        }}
+      >
+        <Ionicons name="trash-outline" size={24} color="#FFF" />
       </RectButton>
     );
   };
 
-  const renderItem = ({ item }: { item: any }) => (
-    <Swipeable renderRightActions={(progress, dragX) => renderRightActions(item.id, item.amount, dragX)}>
+  const renderItem = ({ item }: { item: Transaction }) => (
+    <Swipeable renderRightActions={() => renderRightActions(item.id)}>
       <View style={styles.itemContainer}>
-        <BlurView intensity={SPATIAL_THEME.glass.intensity} tint="dark" style={styles.itemBlur}>
-          <View style={styles.itemContent}>
-            <View>
-              <Text style={styles.itemTitle}>{item.title}</Text>
-              <Text style={styles.itemCategory}>{item.category}</Text>
-            </View>
-            <Text style={styles.itemAmount}>-₹{item.amount.toLocaleString()}</Text>
-          </View>
-        </BlurView>
+        <View style={styles.itemLeft}>
+          <Text style={styles.itemTitle}>{item.title}</Text>
+          <Text style={styles.itemMeta}>{item.category} · {item.tag ?? 'general'} · {item.account ?? 'Main Wallet'}</Text>
+          <Text style={styles.itemDate}>{new Date(item.date).toLocaleString()}</Text>
+        </View>
+        <View style={styles.itemRight}>
+          <Text style={[styles.itemAmount, item.type === 'income' ? styles.income : item.type === 'cashback' ? styles.cashback : styles.expense]}>
+            {item.type === 'income' ? '₹' : item.type === 'cashback' ? `+₹${item.amount.toLocaleString()}` : `-₹${item.amount.toLocaleString()}`}
+          </Text>
+          {item.isSubscription && <Text style={styles.subscriptionLabel}>SUBSCRIPTION</Text>}
+        </View>
       </View>
     </Swipeable>
   );
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>SMART LEDGER</Text>
-      </View>
-      <View style={styles.listContainer}>
-        <FlashList
-          data={mockData}
-          renderItem={renderItem}
-          // @ts-expect-error - React 19 types conflicts with FlashList Prop
-          estimatedItemSize={90}
-          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-          showsVerticalScrollIndicator={false}
-          onScroll={() => Haptics.selectionAsync()}
-        />
-      </View>
-      
-      {/* Voice-to-Expense FAB */}
-      <View style={styles.fabContainer}>
-        <Animated.View style={[styles.fabGlow, animatedMicStyle]}>
-          <RectButton
-             style={[styles.fab, isRecording && styles.fabRecording]}
-             onPress={() => {
-               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-               setIsRecording(!isRecording);
-             }}
-          >
-            <Ionicons name="mic" size={28} color={isRecording ? SPATIAL_THEME.colors.bloodRed : SPATIAL_THEME.colors.emeraldGreen} />
-          </RectButton>
-        </Animated.View>
-      </View>
-    </View>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.header}>
+          <Text style={styles.title}>LEDGER</Text>
+          <Text style={styles.subtitle}>Track, tag and manage every transaction in one place.</Text>
+        </View>
+
+        <View style={styles.formCard}>
+          <Text style={styles.sectionTitle}>New Transaction</Text>
+          <View style={styles.typeRow}>
+            {TRANSACTION_TYPES.map((type) => (
+              <TouchableOpacity
+                key={type}
+                style={[styles.typeButton, formType === type && styles.typeButtonActive]}
+                onPress={() => setFormType(type)}
+              >
+                <Text style={[styles.typeText, formType === type && styles.typeTextActive]}>{type.toUpperCase()}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <View style={styles.inputRow}>
+            <TextInput
+              placeholder="Title"
+              placeholderTextColor={PRO_DARK_THEME.colors.textMuted}
+              style={styles.input}
+              value={formTitle}
+              onChangeText={setFormTitle}
+            />
+            <TextInput
+              placeholder="Amount"
+              placeholderTextColor={PRO_DARK_THEME.colors.textMuted}
+              style={styles.input}
+              keyboardType="numeric"
+              value={formAmount}
+              onChangeText={setFormAmount}
+            />
+          </View>
+
+          <View style={styles.inputRow}>
+            <TextInput
+              placeholder="Category"
+              placeholderTextColor={PRO_DARK_THEME.colors.textMuted}
+              style={styles.input}
+              value={formCategory}
+              onChangeText={setFormCategory}
+            />
+            <TextInput
+              placeholder="Tag"
+              placeholderTextColor={PRO_DARK_THEME.colors.textMuted}
+              style={styles.input}
+              value={formTag}
+              onChangeText={setFormTag}
+            />
+          </View>
+
+          <View style={styles.inputRow}>
+            <TextInput
+              placeholder="Account"
+              placeholderTextColor={PRO_DARK_THEME.colors.textMuted}
+              style={styles.input}
+              value={formAccount}
+              onChangeText={setFormAccount}
+            />
+            <TouchableOpacity
+              style={[styles.togglePill, formSubscription && styles.togglePillActive]}
+              onPress={() => setFormSubscription((current) => !current)}
+            >
+              <Text style={[styles.toggleText, formSubscription && styles.toggleTextActive]}>Subscription</Text>
+            </TouchableOpacity>
+          </View>
+
+          <TouchableOpacity style={styles.submitButton} onPress={handleAddTransaction}>
+            <Text style={styles.submitButtonText}>Add Transaction</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.filterCard}>
+          <Text style={styles.sectionTitle}>Filter & search</Text>
+          <TextInput
+            placeholder="Search by title, category, tag or account"
+            placeholderTextColor={PRO_DARK_THEME.colors.textMuted}
+            style={styles.input}
+            value={searchText}
+            onChangeText={setSearchText}
+          />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.accountScroll} contentContainerStyle={{ paddingVertical: 10 }}>
+            {accountOptions.map((account) => (
+              <TouchableOpacity
+                key={account}
+                style={[styles.accountPill, selectedAccount === account && styles.accountPillActive]}
+                onPress={() => setSelectedAccount(account)}
+              >
+                <Text style={[styles.accountText, selectedAccount === account && styles.accountTextActive]}>{account}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={styles.listContainer}>
+          <FlashList
+            data={filteredTransactions}
+            renderItem={renderItem}
+            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 150 }}
+          />
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: SPATIAL_THEME.colors.background,
-  },
-  header: {
-    padding: 20,
-    paddingTop: 60,
-    paddingBottom: 20,
-  },
-  title: {
-    fontFamily: SPATIAL_THEME.typography.hero,
-    fontSize: 12,
-    letterSpacing: 4,
-    color: 'rgba(255,255,255,0.5)',
-    fontWeight: '900',
-  },
-  listContainer: {
-    flex: 1,
-    paddingHorizontal: 20,
-  },
-  itemContainer: {
-    borderRadius: 20,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-  },
-  itemBlur: {
-    padding: 20,
-  },
-  itemContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  itemTitle: {
-    fontFamily: SPATIAL_THEME.typography.regular,
-    fontSize: 18,
-    color: '#FFF',
-    marginBottom: 4,
-  },
-  itemCategory: {
-    fontFamily: SPATIAL_THEME.typography.thin,
-    fontSize: 12,
-    color: SPATIAL_THEME.colors.cyberBlue,
-  },
-  itemAmount: {
-    fontFamily: SPATIAL_THEME.typography.hero,
-    fontSize: 20,
-    color: '#FFF',
-  },
-  deleteAction: {
-    backgroundColor: SPATIAL_THEME.colors.bloodRed,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 80,
-    height: '100%',
-    borderRadius: 20,
-    marginLeft: 12,
-  },
-  actionText: {
-    color: '#FFF',
-    fontFamily: SPATIAL_THEME.typography.hero,
-    fontSize: 14,
-  },
-  fabContainer: {
-    position: 'absolute',
-    bottom: 110,
-    right: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fabGlow: {
-    shadowColor: SPATIAL_THEME.colors.emeraldGreen,
-    shadowOffset: { width: 0, height: 0 },
-    shadowRadius: 20,
-  },
-  fab: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(0, 255, 102, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 255, 102, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  fabRecording: {
-    backgroundColor: 'rgba(255, 0, 60, 0.1)',
-    borderColor: 'rgba(255, 0, 60, 0.5)',
-  }
+  container: { flex: 1, backgroundColor: PRO_DARK_THEME.colors.background },
+  content: { paddingBottom: 24 },
+  header: { padding: 20, paddingTop: 60, paddingBottom: 6 },
+  title: { fontFamily: PRO_DARK_THEME.typography.heading, fontSize: 28, color: PRO_DARK_THEME.colors.text, fontWeight: '700' },
+  subtitle: { fontFamily: PRO_DARK_THEME.typography.body, fontSize: 14, color: PRO_DARK_THEME.colors.textMuted, marginTop: 8 },
+  formCard: { marginHorizontal: 20, marginTop: 20, borderRadius: 18, padding: 20, backgroundColor: PRO_DARK_THEME.colors.surface, borderWidth: 0.5, borderColor: PRO_DARK_THEME.colors.border },
+  sectionTitle: { fontFamily: PRO_DARK_THEME.typography.body, fontSize: 14, color: PRO_DARK_THEME.colors.textMuted, marginBottom: 12, letterSpacing: 1, fontWeight: '700' },
+  typeRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
+  typeButton: { flex: 1, borderRadius: 12, paddingVertical: 12, backgroundColor: PRO_DARK_THEME.colors.background, marginRight: 10, borderWidth: 0.5, borderColor: PRO_DARK_THEME.colors.border },
+  typeButtonActive: { backgroundColor: PRO_DARK_THEME.colors.primary, borderColor: PRO_DARK_THEME.colors.primary },
+  typeText: { textAlign: 'center', fontFamily: PRO_DARK_THEME.typography.body, color: PRO_DARK_THEME.colors.textMuted, fontWeight: '600' },
+  typeTextActive: { color: PRO_DARK_THEME.colors.background },
+  inputRow: { flexDirection: 'row', gap: 12, marginBottom: 14 },
+  input: { flex: 1, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, backgroundColor: PRO_DARK_THEME.colors.background, color: PRO_DARK_THEME.colors.text, fontFamily: PRO_DARK_THEME.typography.body, borderWidth: 0.5, borderColor: PRO_DARK_THEME.colors.border },
+  togglePill: { flex: 1, borderRadius: 12, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: PRO_DARK_THEME.colors.background, borderWidth: 0.5, borderColor: PRO_DARK_THEME.colors.border },
+  togglePillActive: { backgroundColor: PRO_DARK_THEME.colors.success, borderColor: PRO_DARK_THEME.colors.success },
+  toggleText: { fontFamily: PRO_DARK_THEME.typography.body, color: PRO_DARK_THEME.colors.textMuted, fontWeight: '600' },
+  toggleTextActive: { color: PRO_DARK_THEME.colors.background },
+  submitButton: { marginTop: 8, borderRadius: 14, paddingVertical: 16, backgroundColor: PRO_DARK_THEME.colors.primary, alignItems: 'center' },
+  submitButtonText: { color: PRO_DARK_THEME.colors.background, fontFamily: PRO_DARK_THEME.typography.body, fontWeight: '700', letterSpacing: 0.6 },
+  filterCard: { marginHorizontal: 20, marginTop: 20, borderRadius: 18, padding: 20, backgroundColor: PRO_DARK_THEME.colors.surface, borderWidth: 0.5, borderColor: PRO_DARK_THEME.colors.border },
+  accountScroll: { marginTop: 8 },
+  accountPill: { paddingVertical: 10, paddingHorizontal: 18, borderRadius: 18, backgroundColor: PRO_DARK_THEME.colors.background, borderWidth: 0.5, borderColor: PRO_DARK_THEME.colors.border, marginRight: 10 },
+  accountPillActive: { backgroundColor: PRO_DARK_THEME.colors.primary, borderColor: PRO_DARK_THEME.colors.primary },
+  accountText: { color: PRO_DARK_THEME.colors.textMuted, fontFamily: PRO_DARK_THEME.typography.body, fontWeight: '600' },
+  accountTextActive: { color: PRO_DARK_THEME.colors.background },
+  listContainer: { marginTop: 20, marginHorizontal: 20 },
+  itemContainer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', padding: 18, backgroundColor: PRO_DARK_THEME.colors.surface, borderRadius: 16 },
+  itemLeft: { flex: 1, paddingRight: 12 },
+  itemRight: { alignItems: 'flex-end', minWidth: 130 },
+  itemTitle: { fontFamily: PRO_DARK_THEME.typography.body, fontSize: 16, color: PRO_DARK_THEME.colors.text, fontWeight: '700', marginBottom: 6 },
+  itemMeta: { fontFamily: PRO_DARK_THEME.typography.body, fontSize: 12, color: PRO_DARK_THEME.colors.textMuted, marginBottom: 8 },
+  itemDate: { fontFamily: PRO_DARK_THEME.typography.body, fontSize: 12, color: PRO_DARK_THEME.colors.textMuted },
+  itemAmount: { fontFamily: PRO_DARK_THEME.typography.mono, fontSize: 18, fontWeight: '700' },
+  expense: { color: PRO_DARK_THEME.colors.danger },
+  income: { color: PRO_DARK_THEME.colors.success },
+  cashback: { color: PRO_DARK_THEME.colors.primary },
+  subscriptionLabel: { marginTop: 8, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, backgroundColor: 'rgba(10, 132, 255, 0.1)', color: PRO_DARK_THEME.colors.primary, fontSize: 10, fontFamily: PRO_DARK_THEME.typography.body, fontWeight: '700' },
+  separator: { height: 14 },
+  deleteAction: { backgroundColor: PRO_DARK_THEME.colors.danger, justifyContent: 'center', alignItems: 'center', width: 80, height: '100%' },
 });

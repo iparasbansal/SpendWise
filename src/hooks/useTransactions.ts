@@ -13,8 +13,8 @@ export function useTransactions() {
   const query = useQuery({
     queryKey: ['transactions'],
     queryFn: async () => {
-      const data = await loadTransactionsDb();
-      return data;
+      const { MOCK_HISTORY } = await import('@/src/utils/mockData');
+      return MOCK_HISTORY;
     },
   });
 

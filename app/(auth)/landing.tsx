@@ -1,9 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
 import { useRouter } from 'expo-router';
-import { BlurView } from 'expo-blur';
 import Animated, { FadeIn, FadeInDown, SlideInUp } from 'react-native-reanimated';
-import { SPATIAL_THEME } from '@/src/theme/tokens';
+import { PRO_DARK_THEME } from '@/src/theme/tokens';
 import * as Haptics from 'expo-haptics';
 
 const { width, height } = Dimensions.get('window');
@@ -18,19 +17,15 @@ export default function LandingScreen() {
 
   return (
     <View style={styles.container}>
-      <Animated.View entering={FadeIn.duration(1000)} style={styles.heroGlow} />
-      
       <View style={styles.content}>
         <Animated.View entering={SlideInUp.duration(800).springify()} style={styles.branding}>
           <Text style={styles.logo}>SPENDWISE</Text>
-          <Text style={styles.tagline}>Spatial Intelligence for Personal Finance</Text>
+          <Text style={styles.tagline}>SECURE ACCESS</Text>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.duration(800).delay(400)} style={styles.actions}>
-          <TouchableOpacity onPress={handleSignIn} activeOpacity={0.8} style={styles.primaryButtonWrapper}>
-            <BlurView intensity={30} tint="light" style={styles.primaryButton}>
-              <Text style={styles.primaryButtonText}>SIGN IN OR CREATE ACCOUNT</Text>
-            </BlurView>
+          <TouchableOpacity onPress={handleSignIn} activeOpacity={0.8} style={styles.primaryButton}>
+            <Text style={styles.primaryButtonText}>SIGN IN OR CREATE ACCOUNT</Text>
           </TouchableOpacity>
         </Animated.View>
       </View>
@@ -41,23 +36,9 @@ export default function LandingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: SPATIAL_THEME.colors.deepSpace,
+    backgroundColor: PRO_DARK_THEME.colors.background,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  heroGlow: {
-    position: 'absolute',
-    top: -height * 0.2,
-    left: -width * 0.5,
-    width: width * 2,
-    height: width * 2,
-    borderRadius: width,
-    backgroundColor: SPATIAL_THEME.colors.cyberBlue,
-    opacity: 0.15,
-    shadowColor: SPATIAL_THEME.colors.cyberBlue,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 1,
-    shadowRadius: 100,
   },
   content: {
     flex: 1,
@@ -71,44 +52,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logo: {
-    fontFamily: SPATIAL_THEME.fonts.hero,
+    fontFamily: PRO_DARK_THEME.typography.heading,
     fontSize: 42,
-    color: SPATIAL_THEME.colors.cyberBlue,
+    color: PRO_DARK_THEME.colors.primary,
     letterSpacing: 2,
-    textShadowColor: SPATIAL_THEME.colors.cyberBlue,
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 15,
+    fontWeight: '800',
   },
   tagline: {
-    fontFamily: SPATIAL_THEME.fonts.mono,
+    fontFamily: PRO_DARK_THEME.typography.body,
     fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.6)',
+    color: PRO_DARK_THEME.colors.textMuted,
     marginTop: 12,
     letterSpacing: 1,
     textTransform: 'uppercase',
+    fontWeight: '600',
   },
   actions: {
     width: '100%',
     alignItems: 'center',
   },
-  primaryButtonWrapper: {
-    width: '100%',
-    borderRadius: SPATIAL_THEME.borderRadii.lg,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 240, 255, 0.3)',
-  },
   primaryButton: {
+    width: '100%',
     paddingVertical: 20,
+    borderRadius: 12,
+    backgroundColor: PRO_DARK_THEME.colors.surface,
+    borderWidth: 0.5,
+    borderColor: PRO_DARK_THEME.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0, 240, 255, 0.1)',
   },
   primaryButtonText: {
-    fontFamily: SPATIAL_THEME.fonts.label,
+    fontFamily: PRO_DARK_THEME.typography.body,
     fontSize: 14,
-    color: '#FFF',
-    letterSpacing: 2,
+    color: PRO_DARK_THEME.colors.text,
+    letterSpacing: 1,
     textTransform: 'uppercase',
+    fontWeight: '700',
   },
 });

@@ -1,19 +1,22 @@
-export const SPATIAL_THEME = {
+export const PRO_DARK_THEME = {
   colors: {
-    background: '#050505',
-    cyberBlue: '#00F0FF',
-    emeraldGreen: '#00FF66',
-    bloodRed: '#FF003C', // For overspent bleeding effect
+    background: '#000000', // Pitch black for OLED screens
+    surface: '#1C1C1E', // Matte carbon for cards
+    surfaceHighlight: '#2C2C2E', // Slightly lighter for active states
+    primary: '#0A84FF', // Professional corporate/iOS blue
+    text: '#FFFFFF', // Pure white text
+    textMuted: '#8E8E93', // Slate grey for secondary text
+    border: '#38383A', // Subtle structural borders
+    success: '#30D158', // Professional green
+    danger: '#FF453A', // Professional red
   },
   glass: {
-    intensity: 50,
-    tint: 'dark' as const, // For expo-blur
-    borderGlow: 'rgba(0, 240, 255, 0.3)',
-    backgroundAcrylic: 'rgba(255, 255, 255, 0.03)',
+    intensity: 40,
+    tint: 'dark' as const,
   },
   typography: {
-    hero: 'Inter-Black',
-    thin: 'Inter-Thin',
-    regular: 'Inter-Regular', 
-  }
+    heading: 'System', 
+    body: 'System',
+    mono: 'System',
+  },
 };

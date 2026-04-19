@@ -9,7 +9,7 @@ import Animated, {
   useAnimatedStyle,
   Easing,
 } from 'react-native-reanimated';
-import { SPATIAL_THEME } from '@/src/theme/tokens';
+import { PRO_DARK_THEME } from '@/src/theme/tokens';
 
 const { width } = Dimensions.get('window');
 const size = width * 0.8;
@@ -18,9 +18,10 @@ const strokeWidth = 20;
 interface HealthRingProps {
   spent: number;
   budget: number;
+  color?: string;
 }
 
-export const HealthRing = ({ spent, budget }: HealthRingProps) => {
+export const HealthRing = ({ spent, budget, color }: HealthRingProps) => {
   const isOverspent = spent > budget;
   const pulse = useSharedValue(1);
 
@@ -52,11 +53,13 @@ export const HealthRing = ({ spent, budget }: HealthRingProps) => {
      }
   });
 
+  const ringColor = color || (isOverspent ? PRO_DARK_THEME.colors.danger : PRO_DARK_THEME.colors.primary);
+
   return (
     <View style={styles.container}>
       <Animated.View style={[styles.ring, {
-        borderColor: isOverspent ? SPATIAL_THEME.colors.bloodRed : SPATIAL_THEME.colors.cyberBlue,
-        shadowColor: isOverspent ? SPATIAL_THEME.colors.bloodRed : SPATIAL_THEME.colors.cyberBlue,
+        borderColor: ringColor,
+        shadowColor: ringColor,
       }, animatedStyle]} />
     </View>
   );
@@ -74,7 +77,7 @@ const styles = StyleSheet.create({
     borderWidth: strokeWidth,
     backgroundColor: 'transparent',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 20,
+    shadowOpacity: 0.6,
+    shadowRadius: 15,
   }
 });

@@ -6,10 +6,15 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        background: '#050505',
-        'cyber-blue': '#00F0FF',
-        'emerald-green': '#00FF66',
-        glass: 'rgba(255, 255, 255, 0.05)',
+        background: '#0A0F1A',
+        'primary': '#3B82F6',
+        'secondary': '#6366F1',
+        'accent': '#8B5CF6',
+        'success': '#10B981',
+        'warning': '#F59E0B',
+        'error': '#EF4444',
+        'chrome': '#E2E8F0',
+        'glass': 'rgba(255, 255, 255, 0.05)',
       },
       fontFamily: {
         hero: ['Inter-Black'],
